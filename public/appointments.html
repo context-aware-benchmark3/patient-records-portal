@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Appointments · Riverside Patient Portal</title>
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <div class="layout">
+    <nav class="side" id="nav"></nav>
+    <main>
+      <h1>Appointments</h1>
+      <p class="subtitle">Cancel at least 24 hours ahead so the slot can be offered to another patient.</p>
+      <div id="message" class="notice hidden"></div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Ref</th><th>Patient</th><th>Clinician</th><th>When</th><th>Where</th><th>Reason</th><th>Status</th><th></th></tr></thead>
+          <tbody id="items"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/app.js"></script>
+  <script>
+    async function load() {
+      const items = await api('/api/appointments');
+      document.getElementById('items').innerHTML = items.map(a => `
+        <tr><td>#${a.id}</td><td>${esc(a.patientName)}</td><td>${esc(a.doctorName)}</td><td>${esc(a.scheduledAt)}</td>
+        <td>${esc(a.location)}</td><td>${esc(a.reason)}</td><td>${statusBadge(a.status)}</td>
+        <td>${a.status === 'scheduled' ? `<button class="danger" data-id="${a.id}">Cancel</button>` : ''}</td></tr>`).join('')
+        || '<tr><td colspan="8" class="muted">No appointments.</td></tr>';
+      document.querySelectorAll('[data-id]').forEach(btn => btn.addEventListener('click', async () => {
+        if (!confirm('Cancel this appointment?')) return;
+        const res = await api(`/api/appointments/${btn.dataset.id}/cancel`, { method: 'POST' });
+        const msg = document.getElementById('message');
+        msg.textContent = `Appointment #${res.id} on ${res.scheduledAt} was cancelled.`;
+        msg.classList.remove('hidden');
+        await load();
+      }));
+    }
+
+    (async () => {
+      await loadShell('/appointments');
+      await load();
+    })();
+  </script>
+</body>
+</html>

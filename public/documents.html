@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Documents · Riverside Patient Portal</title>
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <div class="layout">
+    <nav class="side" id="nav"></nav>
+    <main>
+      <h1>Documents</h1>
+      <p class="subtitle">Referral letters, imaging reports and care plans shared by your care team.</p>
+      <div class="card">
+        <table>
+          <thead><tr><th>Ref</th><th>Patient</th><th>Title</th><th>File</th><th>Shared on</th><th></th></tr></thead>
+          <tbody id="items"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/app.js"></script>
+  <script>
+    (async () => {
+      await loadShell('/documents');
+      const items = await api('/api/documents');
+      document.getElementById('items').innerHTML = items.map(d => `
+        <tr><td>#${d.id}</td><td>${esc(d.patientName)}</td><td>${esc(d.title)}</td><td>${esc(d.filename)}</td><td>${esc(d.uploadedAt)}</td>
+        <td><a class="btn" href="/api/documents/${d.id}/download">Download</a></td></tr>`).join('')
+        || '<tr><td colspan="6" class="muted">No documents.</td></tr>';
+    })();
+  </script>
+</body>
+</html>

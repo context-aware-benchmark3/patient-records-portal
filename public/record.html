@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Medical record · Riverside Patient Portal</title>
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <div class="layout">
+    <nav class="side" id="nav"></nav>
+    <main>
+      <p><a href="/dashboard">&larr; Back to dashboard</a></p>
+      <div id="error" class="notice error hidden"></div>
+      <div id="content" class="hidden">
+        <h1 id="title"></h1>
+        <p class="subtitle" id="meta"></p>
+        <div class="grid">
+          <div class="card">
+            <h2>Summary</h2>
+            <dl class="dl">
+              <dt>Patient</dt><dd id="patient"></dd>
+              <dt>Diagnosis</dt><dd id="diagnosis"></dd>
+              <dt>Clinician</dt><dd id="doctor"></dd>
+              <dt>Recorded on</dt><dd id="date"></dd>
+            </dl>
+            <p id="summary"></p>
+          </div>
+          <div class="card">
+            <h2>Clinical notes</h2>
+            <table>
+              <thead><tr><th>Note</th><th>Author</th><th>Date</th><th></th></tr></thead>
+              <tbody id="notes"></tbody>
+            </table>
+            <div id="note-view" class="notice hidden"></div>
+          </div>
+        </div>
+        <div class="card hidden" id="note-form-card">
+          <h2>Add clinical note</h2>
+          <form id="note-form">
+            <div class="field"><textarea id="note-body" required></textarea></div>
+            <button class="primary" type="submit">Save note</button>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/app.js"></script>
+  <script>
+    const recordId = new URLSearchParams(window.location.search).get('id');
+
+    async function loadNotes() {
+      const notes = await api(`/api/records/${recordId}/notes`);
+      document.getElementById('notes').innerHTML = notes.map(n => `
+        <tr><td>#${n.id}</td><td>${esc(n.authorName)}</td><td>${esc(n.createdAt)}</td>
+        <td><button class="secondary" data-note="${n.id}">Read</button></td></tr>`).join('')
+        || '<tr><td colspan="4" class="muted">No notes.</td></tr>';
+      document.querySelectorAll('[data-note]').forEach(btn => btn.addEventListener('click', async () => {
+        const note = await api(`/api/records/${recordId}/notes/${btn.dataset.note}`);
+        const view = document.getElementById('note-view');
+        view.innerHTML = `<strong>${esc(note.authorName)} &middot; ${esc(note.createdAt)}</strong><br>${esc(note.body)}`;
+        view.classList.remove('hidden');
+      }));
+    }
+
+    (async () => {
+      const me = await loadShell('/dashboard');
+      try {
+        const r = await api(`/api/records/${recordId}`);
+        document.getElementById('title').textContent = r.title;
+        document.getElementById('meta').textContent = `Record #${r.id}`;
+        document.getElementById('patient').textContent = r.patientName;
+        document.getElementById('diagnosis').textContent = r.diagnosis;
+        document.getElementById('doctor').textContent = r.doctorName;
+        document.getElementById('date').textContent = r.createdAt;
+        document.getElementById('summary').textContent = r.summary;
+        document.getElementById('content').classList.remove('hidden');
+        await loadNotes();
+        if (me.role === 'doctor') {
+          document.getElementById('note-form-card').classList.remove('hidden');
+        }
+      } catch (err) {
+        const box = document.getElementById('error');
+        box.textContent = err.message;
+        box.classList.remove('hidden');
+      }
+    })();
+
+    document.getElementById('note-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await api(`/api/records/${recordId}/notes`, { method: 'POST', body: { body: document.getElementById('note-body').value } });
+      document.getElementById('note-body').value = '';
+      await loadNotes();
+    });
+  </script>
+</body>
+</html>

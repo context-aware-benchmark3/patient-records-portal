@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>History exports · Riverside Patient Portal</title>
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <div class="layout">
+    <nav class="side" id="nav"></nav>
+    <main>
+      <h1>Medical history exports</h1>
+      <p class="subtitle">Request a CSV copy of a full medical history, for example before moving to another practice.</p>
+      <div class="card">
+        <form id="export-form" class="row">
+          <div><label for="patient">Patient profile</label><select id="patient"></select></div>
+          <div style="flex:0 0 auto"><button class="primary" type="submit">Request export</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Your exports</h2>
+        <table>
+          <thead><tr><th>Export</th><th>Patient ref</th><th>Requested</th><th>Status</th><th></th></tr></thead>
+          <tbody id="items"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/app.js"></script>
+  <script>
+    const select = document.getElementById('patient');
+
+    async function load() {
+      const items = await api('/api/exports');
+      document.getElementById('items').innerHTML = items.map(j => `
+        <tr><td>#${j.id}</td><td>#${j.patientId}</td><td>${esc(j.createdAt)}</td><td>${statusBadge(j.status)}</td>
+        <td>${j.status === 'ready' ? `<a class="btn" href="/api/exports/${j.id}/download">Download</a>` : ''}</td></tr>`).join('')
+        || '<tr><td colspan="5" class="muted">No exports requested yet.</td></tr>';
+    }
+
+    (async () => {
+      await loadShell('/exports');
+      await patientOptions(select);
+      await load();
+    })();
+
+    document.getElementById('export-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await api('/api/exports', { method: 'POST', body: { patientId: Number(select.value) } });
+      await load();
+      setTimeout(load, 1500);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Patient profile · Riverside Patient Portal</title>
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <div class="layout">
+    <nav class="side" id="nav"></nav>
+    <main>
+      <h1>Patient profile</h1>
+      <p class="subtitle">Switch between your own profile and the dependants you manage.</p>
+      <div class="grid">
+        <div class="card">
+          <h2>Profiles</h2>
+          <table>
+            <thead><tr><th>Ref</th><th>Name</th><th>Relationship</th><th></th></tr></thead>
+            <tbody id="profiles"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h2 id="active-title">Active profile</h2>
+          <div id="error" class="notice error hidden"></div>
+          <dl class="dl" id="active"></dl>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/app.js"></script>
+  <script>
+    async function loadActive() {
+      const box = document.getElementById('error');
+      box.classList.add('hidden');
+      try {
+        const p = await api('/api/profile/active');
+        document.getElementById('active-title').textContent = `Active profile: ${p.fullName}`;
+        document.getElementById('active').innerHTML = `
+          <dt>Patient ref</dt><dd>#${p.id}</dd>
+          <dt>Date of birth</dt><dd>${esc(p.dateOfBirth)}</dd>
+          <dt>Insurance number</dt><dd>${esc(p.insuranceNumber)}</dd>
+          <dt>Blood type</dt><dd>${esc(p.bloodType)}</dd>
+          <dt>Allergies</dt><dd>${esc(p.allergies)}</dd>
+          <dt>Emergency contact</dt><dd>${esc(p.emergencyContact)}</dd>`;
+      } catch (err) {
+        document.getElementById('active').innerHTML = '';
+        box.textContent = err.message;
+        box.classList.remove('hidden');
+      }
+    }
+
+    (async () => {
+      await loadShell('/profile');
+      const patients = await api('/api/patients');
+      document.getElementById('profiles').innerHTML = patients.map(p => `
+        <tr><td>#${p.id}</td><td>${esc(p.fullName)}</td><td>${esc(p.relationship)}</td>
+        <td><button class="secondary" data-id="${p.id}">Switch</button></td></tr>`).join('');
+      document.querySelectorAll('[data-id]').forEach(btn => btn.addEventListener('click', () => {
+        document.cookie = `activePatient=${btn.dataset.id}; path=/; SameSite=Lax`;
+        loadActive();
+      }));
+      await loadActive();
+    })();
+  </script>
+</body>
+</html>

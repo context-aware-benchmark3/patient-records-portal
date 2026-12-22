@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Consultations · Riverside Patient Portal</title>
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <div class="layout">
+    <nav class="side" id="nav"></nav>
+    <main>
+      <h1>Consultations</h1>
+      <p class="subtitle">Message your clinician about an ongoing treatment. Replies appear live.</p>
+      <div class="grid">
+        <div class="card">
+          <h2>Open conversations</h2>
+          <table>
+            <thead><tr><th>Ref</th><th>Topic</th><th>With</th><th></th></tr></thead>
+            <tbody id="items"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h2 id="chat-title">Conversation</h2>
+          <div class="chat-log" id="log"><span class="muted">Choose a conversation to start.</span></div>
+          <form id="send-form" class="row">
+            <input id="text" placeholder="Write a message" autocomplete="off">
+            <button class="primary" style="flex:0 0 auto" type="submit">Send</button>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/app.js"></script>
+  <script>
+    let me = null;
+    let socket = null;
+
+    function render(m) {
+      const log = document.getElementById('log');
+      const div = document.createElement('div');
+      div.className = 'chat-msg' + (m.senderId === me.id ? ' mine' : '');
+      div.innerHTML = `<div class="meta">${esc(m.senderName)} &middot; ${esc(m.sentAt)}</div><div class="body">${esc(m.body)}</div>`;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function connect() {
+      return new Promise((resolve) => {
+        if (socket && socket.readyState === WebSocket.OPEN) return resolve(socket);
+        const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+        socket = new WebSocket(`${proto}://${window.location.host}/api/consultations/socket`);
+        socket.addEventListener('message', (ev) => {
+          const data = JSON.parse(ev.data);
+          const log = document.getElementById('log');
+          if (data.type === 'history') {
+            log.innerHTML = '';
+            data.messages.forEach(render);
+          } else if (data.type === 'message') {
+            render(data.message);
+          } else if (data.type === 'error') {
+            log.innerHTML = `<span class="muted">${esc(data.message)}</span>`;
+          }
+        });
+        socket.addEventListener('open', () => resolve(socket));
+      });
+    }
+
+    async function openConsultation(id, topic) {
+      document.getElementById('chat-title').textContent = topic || `Consultation #${id}`;
+      const ws = await connect();
+      ws.send(JSON.stringify({ action: 'join', consultationId: id }));
+      history.replaceState(null, '', `/consultations?id=${id}`);
+    }
+
+    (async () => {
+      me = await loadShell('/consultations');
+      const items = await api('/api/consultations');
+      document.getElementById('items').innerHTML = items.map(c => `
+        <tr><td>#${c.id}</td><td>${esc(c.topic)}</td><td>${esc(me.role === 'doctor' ? c.patientName : c.doctorName)}</td>
+        <td><button class="secondary" data-id="${c.id}" data-topic="${esc(c.topic)}">Open</button></td></tr>`).join('')
+        || '<tr><td colspan="4" class="muted">No conversations.</td></tr>';
+      document.querySelectorAll('[data-id]').forEach(btn => btn.addEventListener('click', () => openConsultation(Number(btn.dataset.id), btn.dataset.topic)));
+      const requested = new URLSearchParams(window.location.search).get('id');
+      if (requested) {
+        const match = items.find(c => c.id === Number(requested));
+        await openConsultation(Number(requested), match ? match.topic : null);
+      }
+    })();
+
+    document.getElementById('send-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('text');
+      if (!socket || !input.value.trim()) return;
+      socket.send(JSON.stringify({ action: 'send', body: input.value }));
+      input.value = '';
+    });
+  </script>
+</body>
+</html>

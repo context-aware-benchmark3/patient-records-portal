@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prescriptions · Riverside Patient Portal</title>
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <div class="layout">
+    <nav class="side" id="nav"></nav>
+    <main>
+      <h1>Prescriptions</h1>
+      <p class="subtitle">Select the medicines that need a refill and send one request to the pharmacy team.</p>
+      <div id="message" class="notice hidden"></div>
+      <div class="card">
+        <div class="row" style="margin-bottom:14px">
+          <div><label for="patient">Patient profile</label><select id="patient"></select></div>
+          <div style="flex:0 0 auto"><button class="primary" id="refill">Request refills</button></div>
+        </div>
+        <table>
+          <thead><tr><th></th><th>Rx</th><th>Medication</th><th>Dosage</th><th>Refills left</th><th>Status</th></tr></thead>
+          <tbody id="items"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/app.js"></script>
+  <script>
+    const select = document.getElementById('patient');
+
+    async function load() {
+      const items = await api(`/api/prescriptions?patientId=${encodeURIComponent(select.value)}`);
+      document.getElementById('items').innerHTML = items.map(p => `
+        <tr><td><input type="checkbox" value="${p.id}" ${p.refillsLeft === 0 || p.refillRequested ? 'disabled' : ''} style="width:auto"></td>
+        <td>#${p.id}</td><td>${esc(p.medication)}</td><td>${esc(p.dosage)}</td><td>${p.refillsLeft}</td><td>${statusBadge(p.status)}</td></tr>`).join('')
+        || '<tr><td colspan="6" class="muted">No prescriptions.</td></tr>';
+    }
+
+    (async () => {
+      await loadShell('/prescriptions');
+      await patientOptions(select);
+      await load();
+    })();
+
+    select.addEventListener('change', load);
+
+    document.getElementById('refill').addEventListener('click', async () => {
+      const ids = [...document.querySelectorAll('#items input:checked')].map(i => Number(i.value));
+      const msg = document.getElementById('message');
+      if (!ids.length) {
+        msg.textContent = 'Select at least one prescription.';
+        msg.classList.remove('hidden');
+        return;
+      }
+      const res = await api('/api/prescriptions/refills', { method: 'POST', body: { prescriptionIds: ids } });
+      msg.textContent = `Refill requested for ${res.requested.length} prescription(s).`;
+      msg.classList.remove('hidden');
+      await load();
+    });
+  </script>
+</body>
+</html>

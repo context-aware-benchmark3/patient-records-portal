@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Insurance claims · Riverside Patient Portal</title>
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <div class="layout">
+    <nav class="side" id="nav"></nav>
+    <main>
+      <h1>Insurance claims</h1>
+      <p class="subtitle">Claims submitted to your insurer on your behalf. Status is checked live with the claims office.</p>
+      <div class="grid">
+        <div class="card">
+          <h2>Submitted claims</h2>
+          <table>
+            <thead><tr><th>Claim</th><th>Patient</th><th>Insurer</th><th>Service date</th><th>Amount</th><th></th></tr></thead>
+            <tbody id="items"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h2>Claim status</h2>
+          <div id="detail" class="muted">Select a claim to check its status.</div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/app.js"></script>
+  <script>
+    async function check(id) {
+      const detail = document.getElementById('detail');
+      try {
+        const c = await api(`/api/claims/${id}`);
+        detail.innerHTML = `<dl class="dl">
+          <dt>Claim</dt><dd>#${c.id}</dd>
+          <dt>Patient</dt><dd>${esc(c.patientName)}</dd>
+          <dt>Member number</dt><dd>${esc(c.insuranceNumber)}</dd>
+          <dt>Insurer</dt><dd>${esc(c.provider)}</dd>
+          <dt>Amount</dt><dd>EUR ${Number(c.amount).toFixed(2)}</dd>
+          <dt>Status</dt><dd>${statusBadge(c.status)}</dd>
+          <dt>Decision</dt><dd>${esc(c.decisionNote)}</dd></dl>`;
+      } catch (err) {
+        detail.textContent = err.message;
+      }
+    }
+
+    (async () => {
+      await loadShell('/claims');
+      const items = await api('/api/claims');
+      document.getElementById('items').innerHTML = items.map(c => `
+        <tr><td>#${c.id}</td><td>${esc(c.patientName)}</td><td>${esc(c.provider)}</td><td>${esc(c.serviceDate)}</td>
+        <td>EUR ${Number(c.amount).toFixed(2)}</td><td><button class="secondary" data-id="${c.id}">Check status</button></td></tr>`).join('')
+        || '<tr><td colspan="6" class="muted">No claims.</td></tr>';
+      document.querySelectorAll('[data-id]').forEach(btn => btn.addEventListener('click', () => check(btn.dataset.id)));
+    })();
+  </script>
+</body>
+</html>

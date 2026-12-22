@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard · Riverside Patient Portal</title>
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <div class="layout">
+    <nav class="side" id="nav"></nav>
+    <main>
+      <h1 id="greeting">Dashboard</h1>
+      <p class="subtitle">Medical records and upcoming visits for the profiles you manage.</p>
+      <div class="card">
+        <h2>Medical records</h2>
+        <table>
+          <thead><tr><th>Record</th><th>Patient</th><th>Title</th><th>Diagnosis</th><th>Clinician</th><th>Date</th><th></th></tr></thead>
+          <tbody id="records"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Upcoming appointments</h2>
+        <table>
+          <thead><tr><th>Ref</th><th>Patient</th><th>When</th><th>Where</th><th>Status</th></tr></thead>
+          <tbody id="appointments"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/app.js"></script>
+  <script>
+    (async () => {
+      const me = await loadShell('/dashboard');
+      document.getElementById('greeting').textContent = `Welcome, ${me.fullName}`;
+      const records = await api('/api/records');
+      document.getElementById('records').innerHTML = records.map(r => `
+        <tr><td>#${r.id}</td><td>${esc(r.patientName)}</td><td>${esc(r.title)}</td><td>${esc(r.diagnosis)}</td>
+        <td>${esc(r.doctorName)}</td><td>${esc(r.createdAt)}</td><td><a href="/records/view?id=${r.id}">Open</a></td></tr>`).join('')
+        || '<tr><td colspan="7" class="muted">No records yet.</td></tr>';
+      const appts = await api('/api/appointments');
+      document.getElementById('appointments').innerHTML = appts.filter(a => a.status === 'scheduled').map(a => `
+        <tr><td>#${a.id}</td><td>${esc(a.patientName)}</td><td>${esc(a.scheduledAt)}</td><td>${esc(a.location)}</td><td>${statusBadge(a.status)}</td></tr>`).join('')
+        || '<tr><td colspan="5" class="muted">No upcoming appointments.</td></tr>';
+    })();
+  </script>
+</body>
+</html>

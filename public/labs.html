@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lab results · Riverside Patient Portal</title>
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <div class="layout">
+    <nav class="side" id="nav"></nav>
+    <main>
+      <h1>Lab results</h1>
+      <p class="subtitle">Results appear once they have been validated by the laboratory.</p>
+      <div class="grid">
+        <div class="card">
+          <h2>Results</h2>
+          <table>
+            <thead><tr><th>Ref</th><th>Patient</th><th>Test</th><th>Collected</th><th>Flag</th><th></th></tr></thead>
+            <tbody id="items"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h2>Result detail</h2>
+          <div id="detail" class="muted">Select a result to see the value and reference range.</div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/app.js"></script>
+  <script>
+    function gql(query, variables) {
+      return api('/api/graphql', { method: 'POST', body: { query, variables } });
+    }
+
+    async function showResult(id) {
+      const res = await gql('query($id: Int!) { labResult(id: $id) { id patientName testName resultValue unit referenceRange flag collectedAt } }', { id });
+      const l = res.data && res.data.labResult;
+      const detail = document.getElementById('detail');
+      if (!l) {
+        detail.textContent = 'Result not available.';
+        return;
+      }
+      detail.innerHTML = `<dl class="dl">
+        <dt>Reference</dt><dd>#${l.id}</dd>
+        <dt>Patient</dt><dd>${esc(l.patientName)}</dd>
+        <dt>Test</dt><dd>${esc(l.testName)}</dd>
+        <dt>Result</dt><dd><strong>${esc(l.resultValue)} ${esc(l.unit)}</strong></dd>
+        <dt>Reference range</dt><dd>${esc(l.referenceRange)} ${esc(l.unit)}</dd>
+        <dt>Flag</dt><dd>${statusBadge(l.flag)}</dd>
+        <dt>Collected</dt><dd>${esc(l.collectedAt)}</dd></dl>`;
+    }
+
+    (async () => {
+      await loadShell('/lab-results');
+      const res = await gql('{ labResults { id patientName testName flag collectedAt } }');
+      const items = (res.data && res.data.labResults) || [];
+      document.getElementById('items').innerHTML = items.map(l => `
+        <tr><td>#${l.id}</td><td>${esc(l.patientName)}</td><td>${esc(l.testName)}</td><td>${esc(l.collectedAt)}</td>
+        <td>${statusBadge(l.flag)}</td><td><button class="secondary" data-id="${l.id}">View</button></td></tr>`).join('')
+        || '<tr><td colspan="6" class="muted">No results yet.</td></tr>';
+      document.querySelectorAll('[data-id]').forEach(btn => btn.addEventListener('click', () => showResult(Number(btn.dataset.id))));
+    })();
+  </script>
+</body>
+</html>
